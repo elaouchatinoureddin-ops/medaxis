@@ -1,0 +1,30 @@
+# Template: choose the real domain and install valid certificates first.
+# In nginx's http context:
+limit_req_zone $binary_remote_addr zone=medaxis_api:10m rate=10r/s;
+log_format medaxis_minimal '$remote_addr [$time_local] "$request_method $uri" $status $body_bytes_sent';
+server {
+ listen 80;
+ server_name example.invalid;
+ return 301 https://$host$request_uri;
+}
+server {
+ listen 443 ssl;
+ server_name example.invalid;
+ ssl_certificate /etc/letsencrypt/live/example.invalid/fullchain.pem;
+ ssl_certificate_key /etc/letsencrypt/live/example.invalid/privkey.pem;
+ ssl_protocols TLSv1.2 TLSv1.3;
+ client_max_body_size 3m;
+ access_log /var/log/nginx/medaxis_access.log medaxis_minimal;
+ # Do not log request query strings, cookies, authorization headers or bodies.
+ # Configure log rotation/retention and error log redaction before enabling.
+ location / {
+  limit_req zone=medaxis_api burst=60 nodelay;
+  proxy_pass http://127.0.0.1:8788;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_read_timeout 30s;
+ }
+ # No public static alias to public/, even for assets or curricula.
+}

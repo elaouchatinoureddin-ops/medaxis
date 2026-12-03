@@ -1,0 +1,12 @@
+-- Exécuter une seule fois dans la console SQL privilégiée, après inscription
+-- et confirmation du véritable exploitant. Remplacer uniquement son email.
+do $$
+declare owner_email text:='REMPLACER_PAR_EMAIL_CONFIRME';target uuid;
+begin
+ perform pg_advisory_xact_lock(728001);
+ if exists(select 1 from public.account_roles where role='owner') then raise exception 'Un propriétaire existe déjà ; utiliser son interface.';end if;
+ select id into target from auth.users where lower(email)=lower(owner_email) and email_confirmed_at is not null;
+ if target is null then raise exception 'Adresse inexistante ou non confirmée.';end if;
+ update public.account_roles set role='owner' where user_id=target;
+ insert into public.audit_events(actor,action,target,detail) values(target,'role_changed',target,'{"role":"owner","source":"initial_installation"}');
+end $$;
